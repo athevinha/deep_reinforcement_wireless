@@ -1,0 +1,45 @@
+"""
+Parameters Configuration for Deep Reinforcement Learning
+Anti-Jamming in Wireless Communications
+"""
+
+
+nu =0.1 
+arrival_rate =3 
+nu_p =[0.6 ,0.2 ,0.2 ]
+
+
+d_t =4 
+e_t =1 
+
+
+d_bj_arr =[1 ,2 ,3 ]
+e_hj_arr =[1 ,2 ,3 ]
+dt_ra_arr =[2 ,1 ,0 ]
+
+
+d_queue_size =10 
+e_queue_size =10 
+
+
+b_dagger =3 
+num_actions =7 
+
+
+num_states =2 *(d_queue_size +1 )*(e_queue_size +1 )
+
+
+learning_rate_Q =0.1 
+gamma_Q =0.9 
+
+
+learning_rate_deepQ =0.0001 
+gamma_deepQ =0.99 
+num_features =3 
+memory_size =10000 
+batch_size =32 
+update_target_network =5000 
+
+
+step =1000 
+T =1000000 

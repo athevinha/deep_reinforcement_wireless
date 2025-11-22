@@ -1,0 +1,610 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[utf-8]{inputenc}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{array}
+\usepackage{multirow}
+
+\geometry{margin=1in}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\thepage}
+\lhead{Deep Reinforcement Learning Implementation}
+
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{red},
+    breaklines=true,
+    tabsize=4,
+    showstringspaces=false,
+    numbers=left,
+    numberstyle=\tiny,
+    frame=single
+}
+
+\title{\textbf{Deep Reinforcement Learning for Wireless Communications:\\
+Anti-Jamming Strategy Implementation and Optimization}}
+\author{Comprehensive Implementation Report}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+\newpage
+
+\chapter{Introduction and Motivation}
+
+\section{Background on Jamming Attacks}
+
+Wireless communications systems represent one of the most critical technological infrastructures in modern society. However, the broadcast nature of wireless transmission introduces a fundamental vulnerability: the susceptibility to jamming attacks. A jamming attack occurs when an adversarial entity intentionally transmits interference signals to disrupt legitimate communications between authorized transmitters and receivers.
+
+The threat posed by jamming attacks is particularly severe in several domains:
+
+\begin{enumerate}
+    \item \textbf{IoT Networks}: Internet-of-Things devices typically operate with limited computational power and energy resources, making them especially vulnerable to sophisticated jamming strategies.
+    
+    \item \textbf{Wireless Sensor Networks (WSNs)}: These networks often operate in uncontrolled environments and lack sophisticated defense mechanisms, making them prime targets for jamming attacks.
+    
+    \item \textbf{Military Communications}: Secure military communications are frequently under attack by adversaries employing advanced jamming techniques.
+    
+    \item \textbf{Critical Infrastructure}: Wireless systems controlling power grids, water treatment facilities, and emergency response networks are critical national resources that must be protected from jamming attacks.
+\end{enumerate}
+
+The severity of jamming attacks is compounded by the fact that jamming equipment has become increasingly accessible. Common circuits and off-the-shelf devices can be utilized to launch effective jamming attacks, requiring minimal technical expertise or financial investment from potential attackers.
+
+\section{Signal-to-Interference-plus-Noise Ratio (SINR)}
+
+The effectiveness of a jamming attack is fundamentally measured by how much it degrades the Signal-to-Interference-plus-Noise Ratio at the receiver. The SINR metric quantifies the quality of a received signal relative to the noise and interference present in the communication channel.
+
+Mathematically, the SINR is defined as:
+
+\begin{equation}
+\text{SINR} = \frac{P_R}{\phi P_J + \rho^2}
+\end{equation}
+
+where the components represent:
+
+\begin{align*}
+P_R &= \text{Received signal power from the legitimate transmitter} \\
+P_J &= \text{Jamming power transmitted by the adversary} \\
+\phi &= \text{Channel attenuation factor} \quad (0 \leq \phi \leq 1) \\
+\rho^2 &= \text{Variance of additive white Gaussian noise (AWGN)}
+\end{align*}
+
+The relationship is intuitive: as jamming power increases, the denominator grows, thereby reducing the SINR. A lower SINR corresponds to increased bit error rates and reduced communication reliability. When SINR falls below critical thresholds, data transmission becomes impossible, effectively creating a denial-of-service condition.
+
+\section{Limitations of Conventional Anti-Jamming Approaches}
+
+\subsection{Power Adjustment Strategy}
+
+The transmitter could attempt to overcome jamming by increasing transmission power. However, this approach has fundamental limitations:
+
+\begin{itemize}
+    \item \textbf{Limited Effectiveness}: If the jammer continuously increases its power to maintain the jamming effect, an escalation spiral ensues, consuming resources from both parties.
+    
+    \item \textbf{Energy Constraints}: In battery-powered devices common in IoT and WSN deployments, increased transmission power rapidly depletes available energy reserves, limiting the duration of operation.
+    
+    \item \textbf{Regulatory Constraints}: Maximum transmission power is often regulated by government agencies (e.g., FCC in the United States), preventing unlimited power increases.
+    
+    \item \textbf{Hardware Limitations}: Transmitter hardware may have physical constraints on maximum output power.
+\end{itemize}
+
+Alternatively, the transmitter could transmit at low power to avoid detection by reactive jammers (which only jam when they detect activity). However, this approach:
+
+\begin{itemize}
+    \item Significantly reduces transmission efficiency and data rates
+    \item Only works against reactive jammers, not proactive attackers
+    \item Still fails if the jammer operates continuously (barrage jamming)
+\end{itemize}
+
+\subsection{Frequency-Hopping Spread Spectrum (FHSS)}
+
+FHSS represents a time-honored approach where the transmitter rapidly switches between multiple communication channels according to a predetermined pattern, ideally known only to authorized parties. The theoretical advantage is that a jammer cannot jam all channels simultaneously if the hopping sequence is truly secret.
+
+However, significant practical limitations exist:
+
+\begin{itemize}
+    \item \textbf{Channel Availability}: Requires a predefined set of available communication channels. Many regulatory domains limit available spectrum or bandwidth.
+    
+    \item \textbf{Synchronization Requirements}: Both transmitter and receiver must maintain strict synchronization. Clock drift can cause hopping desynchronization.
+    
+    \item \textbf{Sequence Prediction}: If a jammer captures traffic over time, they may deduce the hopping pattern, especially if using a weak pseudorandom number generator.
+    
+    \item \textbf{Multi-Channel Attacks}: Against sophisticated attackers with sufficient resources, simultaneous jamming across multiple channels becomes feasible. An attacker with sufficient jamming power and multiple transmit chains can attack all available channels simultaneously, completely defeating the FHSS mechanism.
+    
+    \item \textbf{Latency}: Switching channels introduces delays that accumulate, affecting end-to-end latency in the network.
+\end{itemize}
+
+\subsection{Rate Adaptation (RA)}
+
+Rate adaptation permits the transmitter to reduce its data transmission rate in response to detected jamming. Lower transmission rates typically employ more robust modulation and coding schemes, requiring higher SINR thresholds but being more resilient to interference.
+
+Limitations of rate adaptation include:
+
+\begin{itemize}
+    \item \textbf{Power Inefficiency}: Transmitting at lower rates often requires more transmission time, which can consume more total energy than a single high-rate transmission.
+    
+    \item \textbf{Throughput Reduction}: Even when successfully adapting to jamming, the maximum achievable throughput is significantly reduced, potentially violating QoS requirements.
+    
+    \item \textbf{Device Constraints}: For hardware-constrained devices in IoT and WSN applications, implementing variable-rate transmission may exceed computational or memory capabilities.
+    
+    \item \textbf{Detection Overhead}: The system must first detect the presence of jamming before adapting rates, introducing detection latency.
+\end{itemize}
+
+\section{Novel Approach: Energy Harvesting and Ambient Backscatter}
+
+The approach presented in this implementation overcomes the limitations of conventional techniques through two key innovations:
+
+\subsection{Energy Harvesting from Jamming Signals}
+
+Rather than viewing jamming signals purely as hostile interference, the transmitter is equipped with an energy harvesting circuit that extracts electrical energy directly from the jamming signals themselves. The more powerful the jamming attack, the more energy the transmitter can harvest.
+
+This represents a fundamental paradigm shift: strong jamming signals, which conventionally represent an attack vector, are repurposed as an energy source. This creates an interesting dynamic:
+
+\begin{itemize}
+    \item When the jammer increases power to suppress legitimate signals, the transmitter simultaneously harvests more energy from those signals.
+    
+    \item The harvested energy can be stored in an energy queue for later use in active transmissions.
+    
+    \item This energy harvesting operates independently of the jammer's detection capabilities—the jammer cannot prevent energy harvesting without ceasing the attack entirely.
+\end{itemize}
+
+\subsection{Ambient Backscatter Communication}
+
+Ambient backscatter is a communication technique where the transmitter modulates information directly onto existing RF signals in the environment (in this case, the jamming signals) by selectively reflecting portions of incident signals. This approach offers several advantages:
+
+\begin{itemize}
+    \item \textbf{Minimal Power Consumption}: Backscatter communication requires orders of magnitude less power than active transmission, as power is not used for generating RF signals but merely for modulating existing signals.
+    
+    \item \textbf{Independence from Energy State}: Unlike active transmission, backscatter can occur even when the transmitter has minimal energy reserves.
+    
+    \item \textbf{Covert Communication}: The backscattered power levels are significantly lower than the incident jamming power, potentially avoiding detection by the jammer.
+    
+    \item \textbf{Exploits the Attack}: The stronger the jamming signal, the more effectively data can be backscattered, as the signal strength is higher.
+\end{itemize}
+
+The combination of these two techniques enables a transmitter under jamming attack to simultaneously:
+
+\begin{enumerate}
+    \item Harvest energy from the jamming attack
+    \item Transmit data using backscatter modulation on the jamming signals
+    \item Actively transmit once sufficient energy has been harvested
+\end{enumerate}
+
+\section{Role of Reinforcement Learning}
+
+A fundamental challenge in deploying the above techniques is that jammer behavior is unpredictable and dynamic. The transmitter does not know:
+
+\begin{itemize}
+    \item Whether the jammer is currently active or inactive
+    \item What power level the jammer will use if active
+    \item How attack patterns will evolve over time
+    \item The statistical properties of jamming attacks
+\end{itemize}
+
+In such uncertain environments, Deep Reinforcement Learning (DRL) provides an elegant solution. DRL algorithms enable the transmitter to:
+
+\begin{enumerate}
+    \item Learn the statistical distribution of jammer behavior through interaction
+    \item Discover which transmission strategies yield the highest long-term throughput
+    \item Adapt strategies as jamming patterns evolve
+    \item Make optimal decisions despite incomplete information
+\end{enumerate}
+
+DRL is particularly well-suited because:
+
+\begin{itemize}
+    \item The problem naturally formulates as a Markov Decision Process (MDP)
+    \item The solution doesn't require a priori knowledge of jammer parameters
+    \item The algorithm can handle complex state and action spaces
+    \item DRL has demonstrated success across diverse domains
+\end{itemize}
+
+\chapter{System Model and Problem Formulation}
+
+\section{Detailed System Model}
+
+\subsection{Network Topology and Entities}
+
+The system consists of three primary entities operating in a wireless medium:
+
+\begin{enumerate}
+    \item \textbf{Legitimate Transmitter}: Equipped with:
+    \begin{itemize}
+        \item Energy harvesting circuit for extracting energy from jamming signals
+        \item Ambient backscatter circuit for modulating data onto jamming signals
+        \item Data queue for storing packets awaiting transmission
+        \item Energy queue for storing harvested energy
+        \item Transmission capability with adjustable power and data rate
+    \end{itemize}
+    
+    \item \textbf{Legitimate Receiver}: 
+    \begin{itemize}
+        \item Receives data transmitted either actively or via backscatter
+        \item Possibly provides feedback to the transmitter about channel conditions
+        \item In this model, assumed to be sufficiently distant from the jammer
+    \end{itemize}
+    
+    \item \textbf{Jammer}:
+    \begin{itemize}
+        \item Adversarial entity attempting to disrupt communications
+        \item Possesses predefined power levels for launching attacks
+        \item May operate continuously or intermittently
+        \item Attack pattern is unknown to the transmitter a priori
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Jamming Model in Detail}
+
+\subsubsection{Jammer Power Levels}
+
+The jammer does not necessarily attack with a single fixed power level. Instead, the jammer has access to a discrete set of power levels:
+
+\begin{equation}
+\mathcal{P}_J = \{P_0^J, P_1^J, \ldots, P_n^J, \ldots, P_N^J\}
+\end{equation}
+
+where $P_0^J$ represents no jamming (idle state) and subsequent levels represent increasing attack intensities. In the implementation, we discretize jamming power into three levels: low, medium, and high.
+
+\subsubsection{Jammer Strategy Space}
+
+The jammer's strategy is characterized by a probability distribution over power levels:
+
+\begin{equation}
+\mathcal{J}_s = \left\{ \mathbf{x} = (x_0, x_1, \ldots, x_N) : x_n \geq 0, \sum_{i=0}^{N} x_n = 1 \right\}
+\end{equation}
+
+where $x_n$ represents the probability that the jammer selects power level $P_n^J$. The jammer's average power is constrained by:
+
+\begin{equation}
+\text{Average Power} = \sum_{n=0}^{N} x_n \cdot P_n^J \leq P_{\text{max}}^J
+\end{equation}
+
+This constraint prevents the jammer from attacking with maximum power indefinitely, modeling practical power limitations on jamming equipment.
+
+\subsubsection{SINR Degradation}
+
+When the jammer transmits at power level $P_n^J$, the received jamming power at the receiver is attenuated by the wireless channel:
+
+\begin{equation}
+P_J^{\text{received}} = \phi \cdot P_n^J
+\end{equation}
+
+where $\phi$ represents the path loss and fading effects. The overall SINR becomes:
+
+\begin{equation}
+\text{SINR} = \frac{P_R}{\phi P_n^J + \rho^2}
+\end{equation}
+
+As the jammer increases power from $P_n^J$ to $P_{n+1}^J$, the SINR decreases, making successful communication increasingly difficult.
+
+\subsection{Transmitter Operations}
+
+\subsubsection{Active Transmission Mode}
+
+In active transmission mode, the transmitter generates RF signals directly and transmits data packets to the receiver. This mode:
+
+\begin{itemize}
+    \item Consumes energy at a rate of $e_t$ energy units per packet transmitted
+    \item Can transmit a maximum of $\hat{d}_t$ packets per transmission attempt
+    \item Requires the transmitter to have at least $e_t$ energy units available
+    \item Is only viable when SINR is above a minimum threshold for the selected modulation scheme
+\end{itemize}
+
+When the jammer is inactive ($j = 0$) and the transmitter has sufficient energy and data queue occupancy, active transmission is a viable option that typically yields the highest throughput.
+
+\subsubsection{Backscatter Mode}
+
+In backscatter mode, the transmitter does not generate RF signals but instead modulates information directly onto the incident jamming signals by selectively reflecting portions of the RF field:
+
+\begin{itemize}
+    \item Consumes negligible energy compared to active transmission
+    \item Can backscatter a maximum of $\hat{d}_J^n$ packets when jamming power is $P_n^J$
+    \item The backscatter rate is fixed by hardware, but we approximate with $b^\dagger = 3$ packets per transmission
+    \item If the transmitter attempts to backscatter more packets than the hardware can handle, excess packets are lost
+    \item This mode is particularly effective when jamming is strong (high $P_n^J$), which also strengthens the backscattered signal
+\end{itemize}
+
+The backscatter capability creates an interesting dynamic: the stronger the jamming attack, the more effectively the transmitter can backscatter data, effectively making jamming attacks partially self-defeating.
+
+\subsubsection{Energy Harvesting}
+
+When the jammer transmits at power level $P_n^J$, the transmitter's energy harvesting circuit extracts electrical energy:
+
+\begin{equation}
+e_{\text{harvested}}(n) = \alpha \cdot P_n^J
+\end{equation}
+
+where $\alpha$ is the energy harvesting efficiency factor. In the implementation, this is modeled deterministically through the array $e_{hj}^{\text{arr}} = [1, 2, 3]$, representing energy units harvested at increasing jamming power levels.
+
+The harvested energy is stored in the energy queue, up to a maximum capacity $E_{\max}$. Energy is consumed when:
+
+\begin{itemize}
+    \item Performing active transmission (costs $e_t$ per packet)
+    \item Other circuit operations (minimal)
+\end{itemize}
+
+The energy queue essentially decouples energy harvesting from transmission opportunities, allowing the transmitter to harvest energy during high-power jamming periods and use it for transmission when conditions are more favorable.
+
+\subsubsection{Rate Adaptation}
+
+Rate adaptation adjusts the transmission rate based on expected channel conditions. The transmitter can select from a discrete set of rates:
+
+\begin{equation}
+\mathcal{R} = \{r_1, r_2, \ldots, r_M\}
+\end{equation}
+
+For a given jamming power level $P_n^J$, the maximum rate at which the transmitter can reliably communicate is $r_m^{\max}(n)$. Attempting to transmit at rates higher than this maximum results in packet loss.
+
+In the implementation, the rate adaptation array $\mathit{dt\_ra\_arr} = [2, 1, 0]$ indicates that:
+\begin{itemize}
+    \item At low jamming power, 2 packets can be successfully transmitted
+    \item At medium jamming power, only 1 packet can be reliably transmitted
+    \item At high jamming power, 0 packets can be transmitted via rate adaptation
+\end{itemize}
+
+\section{Detailed Markov Decision Process Formulation}
+
+\subsection{State Space Definition and Interpretation}
+
+The state space $\mathcal{S}$ is defined as the Cartesian product of three component spaces:
+
+\begin{equation}
+\mathcal{S} = \mathcal{J} \times \mathcal{D} \times \mathcal{E}
+\end{equation}
+
+where:
+
+\begin{align*}
+\mathcal{J} &= \{0, 1\} \quad \text{(jammer state)} \\
+\mathcal{D} &= \{0, 1, \ldots, D_{\max}\} \quad \text{(data queue state)} \\
+\mathcal{E} &= \{0, 1, \ldots, E_{\max}\} \quad \text{(energy queue state)}
+\end{align*}
+
+Therefore:
+
+\begin{equation}
+s = (j, d, e) \in \mathcal{S}
+\end{equation}
+
+Each state component has a specific interpretation:
+
+\begin{enumerate}
+    \item \textbf{Jammer State Component $(j)$}:
+    \begin{itemize}
+        \item $j = 0$: Jammer is idle; no jamming signals present
+        \item $j = 1$: Jammer is active; transmission must contend with interference
+        \item Note: In the full implementation, the transmitter only observes whether $j = 0$ or $j = 1$, not the specific power level. The power level must be inferred from transmission outcomes.
+    \end{itemize}
+    
+    \item \textbf{Data Queue State Component $(d)$}:
+    \begin{itemize}
+        \item Represents the number of packets currently stored in the transmitter's data buffer
+        \item Ranges from $d = 0$ (queue empty) to $d = D_{\max}$ (queue full)
+        \item When $d = 0$, there is no data to transmit; the transmitter should remain idle or harvest energy
+        \item When $d = D_{\max}$, the queue is saturated; new arriving packets will be dropped
+        \item Intermediate values indicate partial queue occupancy
+    \end{itemize}
+    
+    \item \textbf{Energy Queue State Component $(e)$}:
+    \begin{itemize}
+        \item Represents the number of energy units currently stored in the transmitter's energy buffer
+        \item Ranges from $e = 0$ (depleted) to $e = E_{\max}$ (fully charged)
+        \item Active transmission requires $e \geq e_t$ energy units per packet
+        \item Backscatter mode operates with minimal energy requirements
+        \item Energy harvesting increments $e$ when jammer is active
+    \end{itemize}
+\end{enumerate}
+
+The total state space size is:
+
+\begin{equation}
+|\mathcal{S}| = 2 \times (D_{\max} + 1) \times (E_{\max} + 1)
+\end{equation}
+
+With default parameters ($D_{\max} = 10$, $E_{\max} = 10$), the state space contains $2 \times 11 \times 11 = 242$ distinct states.
+
+\subsection{Action Space Definition}
+
+The action space encompasses all decisions available to the transmitter at each decision epoch:
+
+\begin{equation}
+\mathcal{A} = \{a : a \in \{1, 2, \ldots, M+4\}\}
+\end{equation}
+
+where actions are defined as:
+
+\begin{align}
+a = 1 &: \text{Stay idle} \label{action:idle} \\
+a = 2 &: \text{Actively transmit data} \label{action:active} \\
+a = 3 &: \text{Harvest energy from jamming} \label{action:harvest} \\
+a = 4 &: \text{Backscatter data} \label{action:backscatter} \\
+a = 4+m &: \text{Rate adaptation at rate } r_m \text{ where } m \in \{1, \ldots, M\} \label{action:ra}
+\end{align}
+
+With $M = 3$ rate levels, the complete action set is $\{1, 2, 3, 4, 5, 6, 7\}$, representing seven distinct actions.
+
+\subsubsection{Action Availability Constraints}
+
+Not all actions are available in all states. The feasibility of each action depends on the current state:
+
+\begin{enumerate}
+    \item \textbf{Stay Idle $(a=1)$}: Always available. Yields zero immediate reward but maintains state for future decisions.
+    
+    \item \textbf{Active Transmit $(a=2)$}: Available only when:
+    \begin{itemize}
+        \item Jammer is inactive: $j = 0$
+        \item Data queue is non-empty: $d > 0$
+        \item Energy queue has sufficient resources: $e \geq e_t$
+    \end{itemize}
+    If attempted in other states, yields zero reward and consumes the action slot.
+    
+    \item \textbf{Harvest Energy $(a=3)$}: Available only when:
+    \begin{itemize}
+        \item Jammer is active: $j = 1$
+        \item Energy queue is not full: $e < E_{\max}$
+    \end{itemize}
+    Can still be executed when queue is full but with capped harvested energy (overflow protection).
+    
+    \item \textbf{Backscatter $(a=4)$}: Available only when:
+    \begin{itemize}
+        \item Jammer is active: $j = 1$
+        \item Data queue is non-empty: $d > 0$
+    \end{itemize}
+    
+    \item \textbf{Rate Adaptation $(a=4+m)$}: Available only when:
+    \begin{itemize}
+        \item Jammer is active: $j = 1$
+        \item Data queue is non-empty: $d > 0$
+        \item Energy queue has sufficient resources: $e \geq e_t$
+    \end{itemize}
+\end{enumerate}
+
+The learning algorithm respects these constraints by only considering feasible actions at each state.
+
+\subsection{State Transition Dynamics}
+
+After the transmitter executes action $a$ at state $s$, the system evolves to a new state $s'$ according to state transition probabilities. The transition process includes three major components:
+
+\subsubsection{Action Execution and Queue Updates}
+
+The transmitter's data and energy queues are updated based on the action executed:
+
+\begin{itemize}
+    \item \textbf{Active Transmission}: Data queue decreases by the number of successfully transmitted packets; energy queue decreases by the energy cost.
+    
+    \item \textbf{Energy Harvesting}: Energy queue increases (capped at maximum); data queue unchanged.
+    
+    \item \textbf{Backscatter}: Data queue decreases by the number of backscattered packets; energy cost is negligible.
+    
+    \item \textbf{Rate Adaptation}: Similar to active transmission, with success dependent on jamming power and selected rate.
+\end{itemize}
+
+\subsubsection{Data Packet Arrivals}
+
+Between decision epochs, new data packets arrive according to a Poisson process:
+
+\begin{equation}
+\text{Arrivals} \sim \text{Poisson}(\lambda)
+\end{equation}
+
+where $\lambda$ is the arrival rate parameter (default: $\lambda = 3$ packets per decision epoch).
+
+The arrival process is simulated using:
+
+\begin{lstlisting}
+arrivals = poisson.rvs(mu=arrival_rate, size=1)[0]
+new_data_state = min(d_queue_size, 
+                     current_data_state + arrivals)
+\end{lstlisting}
+
+This models realistic traffic patterns where data arrives randomly but with predictable statistical properties. The minimum operation ensures the queue doesn't exceed capacity.
+
+\subsubsection{Jammer State Evolution}
+
+The jammer's activity state (idle vs. active) follows a two-state Markov chain:
+
+\begin{equation}
+P(\text{next state}) = \begin{pmatrix}
+1 - \nu & \nu \\
+1 - \nu & \nu
+\end{pmatrix}
+\end{equation}
+
+where $\nu$ is the probability of transitioning from idle to active (or staying active). With $\nu = 0.1$:
+
+\begin{itemize}
+    \item If jammer is currently idle ($j=0$): Probability of becoming active is $1 - \nu = 0.9$
+    \item If jammer is currently active ($j=1$): Probability of becoming idle is $\nu = 0.1$
+\end{itemize}
+
+This creates a Markov chain where the jammer spends approximately $90\%$ of time active and $10\%$ idle.
+
+\subsection{Reward Function}
+
+The immediate reward $r(s, a)$ is defined as the number of packets successfully delivered to the receiver after executing action $a$ in state $s$:
+
+\begin{equation}
+r(s,a) = \begin{cases}
+d_t & \text{if } j=0, d>0, e \geq e_t, a=2; \quad 0 < d_t \leq \hat{d}_t \\
+d_J^n & \text{if } j=1, d>0, a=4; \quad 0 < d_J^n \leq \hat{d}_J^n \\
+d_{r_m} & \text{if } j=1, d>0, e \geq e_t, a=4+m; \quad 0 < d_{r_m} \leq \hat{d}_{r_m} \\
+0 & \text{otherwise}
+\end{cases}
+\end{equation}
+
+The specific cases break down as follows:
+
+\begin{enumerate}
+    \item \textbf{Active Transmission Reward}: When $j=0$ (no jamming), $d>0$ (data available), and $e \geq e_t$ (sufficient energy), choosing active transmission ($a=2$) yields a reward of $d_t$ packets (up to the maximum $\hat{d}_t$).
+    
+    \item \textbf{Backscatter Reward}: When $j=1$ (active jamming), $d>0$ (data available), and $a=4$ (backscatter selected), the reward is the minimum of the attempted backscatter rate and the data queue size.
+    
+    \item \textbf{Rate Adaptation Reward}: When $j=1$, $d>0$, $e \geq e_t$, and $a=4+m$ (RA selected), the reward depends on whether the selected rate $r_m$ exceeds the channel capacity at the current jamming level.
+    
+    \item \textbf{Energy Harvesting Reward}: Choosing energy harvesting ($a=3$) yields zero immediate reward (the benefit is deferred).
+    
+    \item \textbf{Idle Reward}: Staying idle yields zero immediate reward.
+\end{enumerate}
+
+\subsection{Discount Factor and Long-Term Optimization}
+
+The optimization objective seeks to maximize the expected cumulative discounted reward:
+
+\begin{equation}
+\eta(\pi) = \mathbb{E}\left[\sum_{t=0}^{\infty} \gamma^t r_t(s_t, \pi(s_t))\right]
+\end{equation}
+
+where $\gamma \in [0, 1)$ is the discount factor. The discount factor serves several purposes:
+
+\begin{itemize}
+    \item \textbf{Temporal Preference}: $\gamma$ encodes a preference for immediate rewards over distant future rewards. With $\gamma = 0.9$, a reward received in 10 steps is worth $0.9^{10} \approx 35\%$ of the immediate reward.
+    
+    \item \textbf{Convergence Guarantee}: The discount factor ensures that the cumulative reward remains bounded, aiding convergence of learning algorithms.
+    
+    \item \textbf{Problem Specification}: The choice of $\gamma$ reflects the problem's time-sensitivity. For communication systems, shorter-term throughput is often more valuable than long-term averages.
+\end{itemize}
+
+For the anti-jamming problem, $\gamma = 0.9$ (Q-learning) and $\gamma = 0.99$ (deep Q-learning) are used, representing a balance between immediate and future rewards.
+
+\subsection{Average Throughput Optimization}
+
+While the MDP formulation uses discounted rewards for mathematical convenience, the practical metric of interest is average throughput:
+
+\begin{equation}
+\Gamma(\pi) = \lim_{T \to \infty} \mathbb{E}\left[\frac{1}{T} \sum_{k=1}^{T} r_k(s_k, \pi(s_k))\right]
+\end{equation}
+
+The relationship between discounted reward optimization and average throughput optimization is well-established in Markov decision process theory. For irreducible, aperiodic MDPs (which this system is), optimizing discounted rewards yields policies that also optimize average throughput.
+
+The optimization problem is formally stated as:
+
+\begin{equation}
+\max_{\pi} \Gamma(\pi) = \max_{\pi} \lim_{T \to \infty} \mathbb{E}\left[\frac{1}{T} \sum_{k=1}^{T} r_k(s_k, \pi(s_k))\right]
+\end{equation}
+
+A policy $\pi^*$ is optimal if for all states $s \in \mathcal{S}$:
+
+\begin{equation}
+Q^*(s, a) = \mathbb{E}_{s' \sim P(s'|s,a)}\left[r(s,a) + \gamma \max_{a'} Q^*(s', a')\right]
+\end{equation}
+
+where $Q^*(s, a)$ is the optimal action-value function.
+
+\chapter{Implementation Architecture and Environment Setup}
+
+\section{Development Environment Configuration}
+
+\subsection{Anaconda Installation an
